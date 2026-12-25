@@ -1,0 +1,40 @@
+diff --git a/nxcomp/src/Auth.cpp b/nxcomp/src/Auth.cpp
+index e03ffa9..3211528 100644
+--- a/nxcomp/src/Auth.cpp
++++ b/nxcomp/src/Auth.cpp
+@@ -280,7 +280,10 @@ int Auth::getCookie()
+   {
+     snprintf(line, DEFAULT_STRING_LIMIT, "unix:%s", display_ + 10);
+   }
+-  else if ((0 == strncasecmp(display_, "/tmp/launch", 11)) || (0 == strncasecmp(display_, "/private/tmp/com.apple.launchd", 30)))
++  else if ((0 == strncasecmp(display_, "/tmp/launch", 11)) ||
++           (0 == strncasecmp(display_, "/private/tmp/com.apple.launchd", 30)) ||
++           (0 == strncasecmp(display_, "/var/run/com.apple.launchd", 26)) ||
++           (0 == strncasecmp(display_, "/private/var/run/com.apple.launchd", 34)))
+   {
+     /*
+      * Launchd socket support, mostly for OS X, but maybe also other BSD derivates.
+diff --git a/nxcomp/src/Loop.cpp b/nxcomp/src/Loop.cpp
+index c0f9e79..2611169 100644
+--- a/nxcomp/src/Loop.cpp
++++ b/nxcomp/src/Loop.cpp
+@@ -3863,7 +3863,9 @@ void SetupDisplaySocket(int &addr_family, sockaddr *&addr,
+   #ifdef __APPLE__
+ 
+   if ((strncasecmp(display, "/tmp/launch", 11) == 0) ||
+-      (strncasecmp(display, "/private/tmp/com.apple.launchd", 30) == 0))
++      (strncasecmp(display, "/private/tmp/com.apple.launchd", 30) == 0) ||
++      (strncasecmp(display, "/var/run/com.apple.launchd", 26) == 0) ||
++      (strncasecmp(display, "/private/var/run/com.apple.launchd", 34) == 0))
+   {
+     nxinfo << "Loop: Using launchd service on socket '"
+            << display << "'.\n" << std::flush;
+@@ -4221,7 +4223,7 @@ int ListenConnectionAny(sockaddr *addr, socklen_t addrlen, const char *label)
+       goto SetupSocketError;
+     }
+ 
+-  if (bind(newFD, addr, addrlen) == -1)
++  if (::bind(newFD, addr, addrlen) == -1)
+   {
+     nxfatal << "Loop: PANIC! Call to bind failed for " << label
+             << ". Error is " << EGET()

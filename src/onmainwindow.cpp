@@ -25,6 +25,14 @@
 #include <QLoggingCategory>
 #endif
 
+#ifndef Q_OS_WIN
+#include <cerrno>
+#include <cstring>
+#include <netinet/in.h>
+#include <sys/socket.h>
+#include <unistd.h>
+#endif
+
 
 void x2goSession::operator = ( const x2goSession& s )
 {
@@ -6449,7 +6457,7 @@ void ONMainWindow::slotTunnelOk(int)
     /* FIXME: don't just overwrite this stuff, use add_to_path () instead. */
     env.insert (
         0,
-        "PATH=/usr/bin:/bin:/usr/sbin:/sbin:/usr/local/bin:/usr/X11/bin:/usr/X11R6/bin" );
+        "PATH=/usr/bin:/bin:/usr/sbin:/sbin:/usr/local/bin:/opt/X11/bin:/usr/X11/bin:/usr/X11R6/bin" );
     // Set the NX base dir to bundle/exe/, used for finding nxauth.
     {
         QDir tmpDir (appDir);
@@ -10894,14 +10902,43 @@ bool ONMainWindow::isServerRunning ( int port )
 
     return true;
 #endif
-    QTcpSocket tcpSocket ( 0 );
-    tcpSocket.connectToHost ( "127.0.0.1",port );
-
-    if ( tcpSocket.waitForConnected ( 1000 ) )
-    {
-        tcpSocket.close();
+    if ( port <= 0 || port > 65535 )
         return true;
+
+    struct sockaddr_in addr4;
+    std::memset ( &addr4, 0, sizeof ( addr4 ) );
+    addr4.sin_family = AF_INET;
+    addr4.sin_addr.s_addr = htonl ( INADDR_LOOPBACK );
+    addr4.sin_port = htons ( static_cast<uint16_t> ( port ) );
+
+    int fd4 = ::socket ( AF_INET, SOCK_STREAM, 0 );
+    if ( fd4 < 0 )
+        return true;
+
+    int bind4 = ::bind ( fd4, reinterpret_cast<struct sockaddr*> ( &addr4 ), sizeof ( addr4 ) );
+    ::close ( fd4 );
+    if ( bind4 != 0 )
+        return true;
+
+    int fd6 = ::socket ( AF_INET6, SOCK_STREAM, 0 );
+    if ( fd6 >= 0 )
+    {
+        int v6only = 1;
+        ::setsockopt ( fd6, IPPROTO_IPV6, IPV6_V6ONLY, &v6only, sizeof ( v6only ) );
+
+        struct sockaddr_in6 addr6;
+        std::memset ( &addr6, 0, sizeof ( addr6 ) );
+        addr6.sin6_family = AF_INET6;
+        addr6.sin6_addr = in6addr_loopback;
+        addr6.sin6_port = htons ( static_cast<uint16_t> ( port ) );
+
+        int bind6 = ::bind ( fd6, reinterpret_cast<struct sockaddr*> ( &addr6 ), sizeof ( addr6 ) );
+        int err6 = errno;
+        ::close ( fd6 );
+        if ( bind6 != 0 && err6 == EADDRINUSE )
+            return true;
     }
+
     return false;
 }
 #ifdef Q_OS_WIN
