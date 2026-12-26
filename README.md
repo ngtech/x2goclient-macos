@@ -33,6 +33,16 @@ The resulting `.dmg` / `.app` is **standalone** (does not require Homebrew or Ma
 > xattr -dr com.apple.quarantine /Applications/x2goclient.app
 > ```
 
+## Install via Homebrew
+
+```bash
+brew tap ngtech/tap
+brew trust --tap ngtech/tap   # Required on Homebrew 7+
+brew install --cask ngtech/tap/x2goclient
+```
+
+XQuartz is installed automatically as a cask dependency. See the note above if macOS Gatekeeper prompts on first launch.
+
 ## Building the DMG
 
 ### Build Dependencies (Homebrew)
